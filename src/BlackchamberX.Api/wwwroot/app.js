@@ -84,7 +84,7 @@ document.getElementById("btn-back").addEventListener("click", () => {
 });
 document.getElementById("btn-home").addEventListener("click", () => {
   state.stack = [];
-  go(state.token && state.me ? "home" : "login", null, false);
+  go(state.token && state.me ? "home" : copyrightAccepted() ? "login" : "copyright", null, false);
 });
 document.getElementById("btn-exit").addEventListener("click", async () => {
   try { if (state.token) await api("POST", "/studio/auth/logout"); } catch { /* ignore */ }
@@ -105,11 +105,38 @@ function setBanner(marking) {
 }
 
 // ---------------------------------------------------------------- screens
+function copyrightAccepted() {
+  if (state.copyrightOk) return true;
+  try { return !!localStorage.getItem("bcx.copyright"); } catch { return false; }
+}
+
 const screens = {
   exited() {
     $view.append(el("div", { class: "card" }, el("h1", null, "Session ended"),
       el("p", null, "You are signed out. You can close this tab, or sign in again."),
-      el("button", { onclick: () => go("login", null, false) }, "Sign in again")));
+      el("button", { onclick: () => go(copyrightAccepted() ? "login" : "copyright", null, false) }, "Sign in again")));
+  },
+
+  // copyright and terms: must be accepted before the studio can be used; Exit leaves without signing in
+  async copyright(viewOnly) {
+    const card = el("div", { class: "card copyright" }, el("p", { class: "muted" }, "Loading…"));
+    $view.append(card);
+    const c = await api("GET", "/copyright");
+    const accept = el("button", { type: "button" }, "Accept");
+    accept.addEventListener("click", () => {
+      try { localStorage.setItem("bcx.copyright", c.version); } catch { /* storage unavailable: asked again next visit */ }
+      state.copyrightOk = c.version;
+      go(state.token && state.me ? "home" : "login", null, false);
+    });
+    const exit = el("button", { type: "button", class: "danger" }, "Exit");
+    exit.addEventListener("click", () => document.getElementById("btn-exit").click());
+    card.replaceChildren(
+      el("h1", null, c.title),
+      el("p", null, el("strong", null, c.owner)),
+      ...c.sections.flatMap(x => [el("h2", null, x.heading), el("p", null, x.text)]),
+      el("p", { class: "muted" }, "Terms version " + c.version),
+      viewOnly ? el("div", { class: "row" }, el("button", { type: "button", class: "ghost", onclick: () => document.getElementById("btn-back").click() }, "← Back"))
+               : el("div", { class: "row" }, accept, exit));
   },
 
   login() {
@@ -578,8 +605,17 @@ async function loadMe() {
     document.getElementById("company").textContent = about.company.replace("🛡", "").trim();
     document.getElementById("motto").textContent = about.motto;
   } catch { /* offline banner keeps defaults */ }
+  // the copyright page comes first until it has been accepted (version-checked against the server)
+  let current = null;
+  try { current = (await api("GET", "/copyright")).version; } catch { /* shown again if it cannot be checked */ }
+  let accepted = null;
+  try { accepted = localStorage.getItem("bcx.copyright"); } catch { /* storage unavailable */ }
+  if (!current || accepted !== current) { go("copyright", null, false); return; }
+  state.copyrightOk = current;
   if (state.token) {
     try { await loadMe(); go("home", null, false); return; } catch { state.token = null; }
   }
   go("login", null, false);
 })();
+
+document.getElementById("lnk-copyright").addEventListener("click", e => { e.preventDefault(); go("copyright", true); });

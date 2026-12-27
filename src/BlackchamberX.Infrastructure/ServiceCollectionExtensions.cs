@@ -74,11 +74,14 @@ public static class ServiceCollectionExtensions
         Bind<LocalModels.LocalModelOptions>("LocalModels");
         Bind<Browser.BrowserAgentOptions>("BrowserAgent");
         Bind<Lab.SecurityLabOptions>("SecurityLab");
+        var pqcOptions = Bind<PqcOptions>("Pqc");
         _ = egress; _ = ollama;
 
         // security primitives: the master key comes first because every database is encrypted with it
         var keyRing = builderOptions.KeyRing ?? StudioKeyRing.LoadOrCreate(Path.Combine(paths.DataDirectory, "keys", "master.key"));
         services.AddSingleton(keyRing);
+        // post-quantum identity (ML-KEM-1024 + ML-DSA-87); with Policy=Require the studio refuses to start without it
+        services.AddSingleton(new PqcKeyStore(keyRing, Path.Combine(paths.DataDirectory, "keys", "pqc.key"), pqcOptions));
         services.AddSingleton<CryptoSettingsStore>();
         services.AddSingleton<DatasetVault>();
 
@@ -92,7 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<StudioDbContext>(o => o.UseSqlite(EncryptedSqlite.ConnectionString(dbPath)).AddInterceptors(new SqlCipherKeyInterceptor(studioKey)));
         services.AddDbContext<WorkspaceDbContext>(o => o.UseSqlite(EncryptedSqlite.ConnectionString(workspaceDbPath)).AddInterceptors(new SqlCipherKeyInterceptor(workspaceKey)));
         services.AddSingleton<ICryptoProvider, AesGcmStreamingCrypto>();
-        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<ISecretProtector, PqcSecretProtector>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<IEgressPolicy, EgressPolicy>();
         services.AddSingleton<IAuditSink, EfAuditSink>();

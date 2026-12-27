@@ -7,7 +7,8 @@ using BlackchamberX.Infrastructure.Services;
 
 // ---- anti-tamper: refuse to run if a signed release has been modified (never deletes anything)
 var integrityKey = BlackchamberX.Domain.Common.Env.Get("INTEGRITY_PUBLIC_KEY");
-var integrity = IntegrityGuard.Verify(AppContext.BaseDirectory, integrityKey);
+var integrityPqcKey = BlackchamberX.Domain.Common.Env.Get("INTEGRITY_MLDSA_PUBLIC_KEY");
+var integrity = IntegrityGuard.Verify(AppContext.BaseDirectory, integrityKey, integrityPqcKey);
 if (!integrity.Ok)
 {
     Console.Error.WriteLine($"Integrity check failed: {integrity.Message}");

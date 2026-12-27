@@ -26,11 +26,14 @@ public sealed class ProtectedShareService
     private readonly IAuditSink _audit;
     private readonly byte[] _key;
     private readonly string _dir;
+    private readonly PqcKeyStore? _pqc;
+    private const string RecordContext = "bcx-share-record-v1";
 
     /// <summary>Creates the protected share service.</summary>
     /// <remarks>How it works: Stores its dependencies (storage, settings, protector, audit, keys, paths). Purpose: Created by dependency injection or by its owner.</remarks>
-    public ProtectedShareService(IArtifactStorage storage, CryptoSettingsStore settings, ISecretProtector protector, IAuditSink audit, StudioKeyRing keys, StudioPaths paths)
+    public ProtectedShareService(IArtifactStorage storage, CryptoSettingsStore settings, ISecretProtector protector, IAuditSink audit, StudioKeyRing keys, StudioPaths paths, PqcKeyStore? pqc = null)
     {
+        _pqc = pqc;
         _storage = storage;
         _settings = settings;
         _protector = protector;
@@ -59,14 +62,18 @@ public sealed class ProtectedShareService
         var path = await _storage.StoreAsync("shares", id + BcxFileCrypto.Extension, bcx, ct);
         var expires = DateTimeOffset.UtcNow.AddHours(Math.Clamp(hours ?? 72, 1, 24 * 30));
         var rec = new Record(id, path, Path.GetFileName(fileName), contentType, size, expires.ToUnixTimeSeconds(), p.AccountId);
-        await File.WriteAllTextAsync(Path.Combine(_dir, id + ".json"), _protector.Protect(JsonSerializer.Serialize(rec)), ct);
+        var json = JsonSerializer.Serialize(rec);
+        await File.WriteAllTextAsync(Path.Combine(_dir, id + ".json"), _protector.Protect(json), ct);
+        // quantum-safe proof that this studio created the record (ML-DSA-87), checked on every open
+        if (_pqc?.Sign(Encoding.UTF8.GetBytes(json), RecordContext) is { } sig)
+            await File.WriteAllBytesAsync(Path.Combine(_dir, id + ".sig"), sig, ct);
         await _audit.WriteAsync("Shares", "ProtectedLinkCreated", "Success", $"share={id} file={rec.FileName}", p.AccountId, organizationId: p.OrganizationId, ct: ct);
         var payload = $"{id}.{rec.ExpiresUnix}";
         return ($"{payload}.{Sign(payload)}", expires.UtcDateTime);
     }
 
     /// <summary>Resolves a protected share token.</summary>
-    /// <remarks>How it works: Checks format, signature and expiry, then unseals the record. Purpose: Share page and download.</remarks>
+    /// <remarks>How it works: Checks format, HMAC and expiry, unseals the record, verifies its ML-DSA-87 signature when one exists, and checks the record matches the token. Purpose: Share page and download.</remarks>
     private Record Resolve(string token)
     {
         var parts = (token ?? "").Split('.');
@@ -77,7 +84,18 @@ public sealed class ProtectedShareService
         if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > exp) throw new StudioException(410, "this share link has expired");
         var file = Path.Combine(_dir, parts[0] + ".json");
         if (!File.Exists(file)) throw StudioException.NotFound("this share was removed");
-        return JsonSerializer.Deserialize<Record>(_protector.Unprotect(File.ReadAllText(file))) ?? throw StudioException.NotFound("invalid link");
+        var json = _protector.Unprotect(File.ReadAllText(file));
+        var sigFile = Path.Combine(_dir, parts[0] + ".sig");
+        if (File.Exists(sigFile))
+        {
+            if (_pqc is not { DsaActive: true } || !_pqc.Verify(Encoding.UTF8.GetBytes(json), File.ReadAllBytes(sigFile), RecordContext))
+                throw StudioException.NotFound("invalid link");
+        }
+        else if (_pqc is { DsaActive: true } && _pqc.Status().Policy == nameof(PqcPolicy.Require))
+            throw StudioException.NotFound("invalid link");
+        var rec = JsonSerializer.Deserialize<Record>(json) ?? throw StudioException.NotFound("invalid link");
+        if (rec.Id != parts[0] || rec.ExpiresUnix != exp) throw StudioException.NotFound("invalid link");
+        return rec;
     }
 
     /// <summary>Reads a share's public details.</summary>
@@ -103,6 +121,7 @@ public sealed class ProtectedShareService
                 if (r is null || DateTimeOffset.UtcNow.ToUnixTimeSeconds() <= r.ExpiresUnix) continue;
                 await _storage.DeleteAsync(r.StoragePath, ct);
                 File.Delete(f);
+                File.Delete(Path.ChangeExtension(f, ".sig"));
                 n++;
             }
             catch (Exception e) when (e is CryptographicException or JsonException or IOException or FormatException) { }

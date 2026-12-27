@@ -30,14 +30,18 @@ public static class SecurityEndpoints
         var g = app.MapGroup("/studio");
 
         // ------------------------------------------------------------ crypto settings (admin)
-        g.MapGet("/crypto/settings", (HttpContext ctx, CryptoSettingsStore store, StudioKeyRing keys) =>
+        g.MapGet("/crypto/pqc", (HttpContext ctx, PqcKeyStore pqc) => { _ = ctx.Principal(); return Results.Json(pqc.Status()); });
+        g.MapGet("/crypto/settings", (HttpContext ctx, CryptoSettingsStore store, StudioKeyRing keys, PqcKeyStore pqc) =>
         {
             RequireAdmin(ctx);
+            var pq = pqc.Status();
             return Results.Json(new
             {
-                settings = store.Current, keyProtection = keys.Protection,
+                settings = store.Current, keyProtection = keys.Protection, pqc = pq,
                 limits = new { minIterations = CryptoSettings.MinIterations, maxIterations = CryptoSettings.MaxIterations, passwordLength = new[] { 8, 128 } },
-                atRest = new[] { "Databases: SQLCipher AES-256", "Files, models, datasets: AES-256-GCM", "Config secrets: enc: AES-256-GCM", "Downloads and shares: .bcx with your password" }
+                atRest = new[] { "Databases: SQLCipher AES-256", "Files, models, datasets: AES-256-GCM", "Config secrets: enc: AES-256-GCM, pqc: ML-KEM-1024 + AES-256-GCM", "Downloads and shares: .bcx with your password",
+                    pq.KemActive ? "Sealed secrets: ML-KEM-1024 + AES-256-GCM" : "Sealed secrets: AES-256-GCM (no ML-KEM on this host)",
+                    pq.DsaActive ? "Share records: signed with ML-DSA-87" : "Share records: HMAC-SHA-384 (no ML-DSA on this host)" }
             });
         });
         g.MapPut("/crypto/settings", async (HttpContext ctx, CryptoSettings dto, CryptoSettingsStore store, Application.Abstractions.IAuditSink audit) =>
@@ -99,6 +103,12 @@ public static class SecurityEndpoints
             }
         });
         // public: page, metadata and the still-encrypted file (decrypted in the browser)
+        // public copyright and terms page text (shown before sign-in, with Accept and Exit)
+        app.MapGet("/copyright", () => Results.Json(new
+        {
+            version = Domain.Common.CopyrightNotice.Version, title = Domain.Common.CopyrightNotice.Title, owner = Domain.Common.CopyrightNotice.Owner,
+            sections = Domain.Common.CopyrightNotice.Sections.Select(x => new { heading = x.Heading, text = x.Text })
+        }));
         app.MapGet("/share/p/{token}", (HttpContext ctx, IWebHostEnvironment env) =>
             Results.File(Path.Combine(env.WebRootPath, "share.html"), "text/html; charset=utf-8"));
         app.MapGet("/share/p/{token}/info", (string token, ProtectedShareService shares) => Results.Json(shares.Info(token)));

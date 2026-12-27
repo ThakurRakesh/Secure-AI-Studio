@@ -18,6 +18,7 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 6. [Workspace Modules (v1.5)](#workspace-modules-v15)
    - [Native C++ Engine: Local Models, Browser Agent, Token Saver (v2.0)](#native-c-engine-local-models-browser-agent-token-saver-v20)
    - [Security Lab, Protected Files, Desktop Screens and Gemma / Phi (v2.1)](#security-lab-protected-files-desktop-screens-and-gemma--phi-v21)
+   - [Post-Quantum Cryptography, Copyright Page and Docker (v2.2)](#post-quantum-cryptography-copyright-page-and-docker-v22)
 7. [Setup & Quick Start](#setup--quick-start)
 8. [Security Architecture & High-Assurance Governance](#security-architecture--high-assurance-governance)
 9. [Endpoints & API Examples](#endpoints--api-examples)
@@ -354,6 +355,36 @@ Measured on 2 CPU cores: Gemma 3 270M runs at about 70 tokens/s on prompts and 1
 | **Gemma 3 in the playground** | |
 | ![Gemma playground](docs/images/v2/11-playground-gemma.png) | |
 
+## Post-Quantum Cryptography, Copyright Page and Docker (v2.2)
+
+v2.2 adds post-quantum protection using native .NET 10 ML-KEM and ML-DSA (no third-party crypto), a copyright page that must be accepted before use, and a Docker image where post-quantum is switched on by default.
+
+| Feature | What it does | Where |
+| :--- | :--- | :--- |
+| **Studio post-quantum identity** | Each studio gets its own ML-KEM-1024 key (FIPS 203) and ML-DSA-87 key (FIPS 204). The private seeds are kept in `data/keys/pqc.key`, encrypted with AES-256-GCM under a key derived from the master key. | `PqcKeyStore` |
+| **Hybrid sealed secrets** | Secrets stored by the studio (`pqc1:`) use a fresh ML-KEM-1024 secret combined with a master-derived AES key through HKDF-SHA-384, then AES-256-GCM. Breaking one needs both keys. Older AES-only values still open. | `PqcSecretProtector` |
+| **Signed share records** | Every protected share record is signed with ML-DSA-87. An edited or forged record makes the link stop working. | `ProtectedShareService` |
+| **`pqc:` config values** | Config secrets can be post-quantum: `clms key pqc-seed`, then `clms protect --pqc <value>`; at start-up they are decrypted with `CLMS_CONFIG_KEY` + `CLMS_PQC_SEED`. | `ConfigProtector`, CLI |
+| **Quantum-safe DLL locks** | `clms integrity keygen` also writes ML-DSA-87 keys. Releases are signed with ECDSA P-384 and ML-DSA-87. With `CLMS_INTEGRITY_MLDSA_PUBLIC_KEY` set, both signatures must be valid or the studio refuses to start. | `IntegrityGuard` |
+| **Policy** | `Studio:Pqc:Policy` = `Prefer` (default: use PQC where the host supports it), `Require` (refuse to start without it), or `Off`. | `appsettings.json` / env |
+| **Copyright page** | Shown before sign-in in the web console and the desktop app until the current terms version is accepted. **Accept** continues and **Exit** leaves. It can be reopened from the footer link, the desktop **© Terms** button, or `clms copyright`. The text covers this product: the engine, security lab, browser agent, encryption and tamper protection. | `/copyright`, `CopyrightWindow`, CLI |
+
+ML-KEM and ML-DSA need OpenSSL 3.5+ on Linux (or Windows 11 24H2+). The Docker image uses the .NET 10 Ubuntu 26.04 images (`10.0-resolute`, OpenSSL 3.5.5) and sets `Studio__Pqc__Policy=Require`. On older hosts the studio falls back to AES-256-GCM and HMAC and says so on the Encryption screen.
+
+| Copyright page (first screen) | Post-quantum status on the Encryption screen |
+| :---: | :---: |
+| ![Copyright page](docs/images/v2/14-copyright.png) | ![Post-quantum status](docs/images/v2/15-post-quantum.png) |
+
+### Run with Docker
+
+```bash
+export CLMS_CONFIG_KEY=$(openssl rand -base64 32)        # keep it safe: it unlocks the master key
+docker compose up -d --build                            # studio on http://localhost:5000
+curl http://localhost:5000/copyright                    # public copyright page text
+```
+
+The image builds the C++ engine, runs its self-test during the build, and runs as a non-root user with a health check. The container listens on port 5000; outside Docker the default stays `127.0.0.1:11435`.
+
 ## Setup & Quick Start
 
 ### Prerequisites
@@ -477,6 +508,14 @@ At startup `IntegrityGuard` checks the manifest. If a DLL has been modified, the
 - **Share links** are signed with HMAC-SHA-384 and expire. The share record is sealed at rest. The file is decrypted only in the recipient's browser.
 - **Crypto settings** are admin-only and audited. The minimum password length is enforced on the server.
 - **Security lab** runs attacks only against targets you choose; outside bots are reached only through the egress policy. Run history is sealed with AES-256-GCM.
+
+### 9. Post-Quantum Cryptography (v2.2)
+- **Algorithms:** ML-KEM-1024 (FIPS 203) for key encapsulation and ML-DSA-87 (FIPS 204) for signatures, from native .NET 10 `System.Security.Cryptography`. No third-party crypto is used.
+- **Hybrid, not replacement.** Each sealed secret's AES-256 key comes from HKDF-SHA-384 over the ML-KEM secret and a key derived from the master key, bound to the ML-KEM ciphertext. An attacker needs to break both ML-KEM and AES-256.
+- **Signatures:** share records (ML-DSA-87) and release manifests (ECDSA P-384 + ML-DSA-87).
+- **Keys at rest:** the post-quantum seeds are AES-256-GCM sealed with a master-derived key; the file is owner-only on Unix.
+- **Fail closed:** with `Policy=Require` (the Docker default) the studio will not start on a host without ML-KEM/ML-DSA. A configured ML-DSA release key whose signature is missing or invalid stops start-up cleanly; nothing is ever deleted.
+- **Symmetric parts** (AES-256-GCM files, `.bcx` passwords, HMAC tokens) are already quantum-resistant at 256-bit strength.
 
 ## Endpoints & API Examples
 

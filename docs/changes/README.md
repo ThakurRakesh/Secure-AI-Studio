@@ -5,6 +5,7 @@ The user-facing summary stays in [CHANGELOG.md](../../CHANGELOG.md).
 
 | Date | Entry | Commit |
 | :--- | :--- | :--- |
+| 2026-12-27 | [Post-quantum cryptography, copyright page, Docker fixes](2026-12-27-01-pqc-copyright-docker.md) | branch `pqc-copyright` |
 | 2026-12-26 | [Security lab, protected files, desktop screens, Gemma / Phi, method docs](2026-12-26-02-complete-features.md) | branch `complete-features` |
 | 2026-12-26 | [In-house C++ engine: local models, browser agent, token saver](2026-12-26-01-native-engine.md) | branch `native-engine` |
 | 2026-11-28 | [Hand-off: work in progress and next steps](HANDOFF-blackchamber-x.md) | branch `blackchamber-x` |

@@ -57,3 +57,7 @@ a.button.ghost { background:transparent; color:var(--text); }
 label.check { display:flex; gap:6px; align-items:center; color:var(--text); font-size:14px; margin:0; }
 label.check input { width:auto; }
 .loader.hidden { display:none; }
+.tag.warn { border-color:#b7791f; color:#b7791f; }
+.card.copyright { max-width:860px; margin-inline:auto; }
+.card.copyright h2 { margin-top:1.1em; font-size:1.05rem; }
+.foot a { color:inherit; cursor:pointer; }

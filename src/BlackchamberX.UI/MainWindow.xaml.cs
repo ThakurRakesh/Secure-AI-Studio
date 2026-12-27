@@ -141,6 +141,10 @@ public partial class MainWindow : Window
     /// <remarks>How it works: Calls ShowTutorial. Purpose: Help button.</remarks>
     private void BtnTutorial_Click(object sender, RoutedEventArgs e) => ShowTutorial();
 
+    /// <summary>Shows the copyright and terms page again.</summary>
+    /// <remarks>How it works: Opens CopyrightWindow in view-only mode over this window. Purpose: Terms are always one click away.</remarks>
+    private void BtnCopyright_Click(object sender, RoutedEventArgs e) => new CopyrightWindow(viewOnly: true) { Owner = this }.ShowDialog();
+
     /// <summary>Asks before closing the app.</summary>
     /// <remarks>How it works: Confirms, then shuts down. Purpose: Exit button.</remarks>
     private void BtnExit_Click(object sender, RoutedEventArgs e)
