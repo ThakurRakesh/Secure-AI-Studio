@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.0] - 2026-12-27
+
+### Added
+- **Post-quantum cryptography** (native .NET 10, no third-party crypto):
+  - A studio ML-KEM-1024 + ML-DSA-87 key pair, sealed at rest with AES-256-GCM.
+  - Hybrid sealed secrets `pqc1:` (ML-KEM-1024 + AES-256-GCM via HKDF-SHA-384); old AES values still open.
+  - ML-DSA-87 signatures on protected share records.
+  - `pqc:` config values with `clms key pqc-seed` and `clms protect --pqc`.
+  - Release manifests dual-signed with ECDSA P-384 and ML-DSA-87 (`CLMS_INTEGRITY_MLDSA_PUBLIC_KEY`).
+  - `Studio:Pqc:Policy` = Prefer / Require / Off; `GET /studio/crypto/pqc` and a status card on the Encryption screen.
+- **Copyright page** with Accept and Exit before sign-in (web console and desktop app), reopenable from the footer, the desktop "© Terms" button, or `clms copyright`; public `GET /copyright`.
+- 9 new tests (200 in total), passing both with native PQC (OpenSSL 3.5) and on the fallback path.
+
+### Changed
+- Docker images moved to .NET 10 on Ubuntu 26.04 (`10.0-resolute`, OpenSSL 3.5.5), with `Studio__Pqc__Policy=Require`.
+
+### Fixed
+- The Docker build failed at restore because `Directory.Build.props`, `Directory.Packages.props` and `global.json` were not copied first.
+- The container listened only on `127.0.0.1:11435` (from `appsettings.json`), so port 5000 was unreachable and the health check failed; the image now sets `Kestrel__Endpoints__Http__Url=http://+:5000`.
+
+---
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

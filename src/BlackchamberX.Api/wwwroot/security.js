@@ -40,6 +40,18 @@ Object.assign(screens, {
       el("p", { class: "muted" }, "Files are wrapped in AES-256 with your password. Opening happens in your browser; the password never leaves this page."),
       el("div", { class: "row" }, field("File", file), field("Password", pw), protect, open));
 
+    // post-quantum status (any signed-in user)
+    try {
+      const q = await withLoader(card, "Checking post-quantum support…", () => api("GET", "/studio/crypto/pqc"));
+      card.append(el("h2", null, "Post-quantum protection"),
+        el("p", null,
+          el("span", { class: "tag " + (q.kemActive ? "ok" : "warn") }, q.kem + (q.kemActive ? " active" : " unavailable")), " ",
+          el("span", { class: "tag " + (q.dsaActive ? "ok" : "warn") }, q.signature + (q.dsaActive ? " active" : " unavailable")), " ",
+          el("span", { class: "tag" }, "Policy: " + q.policy)),
+        el("p", { class: "muted" }, q.note),
+        q.kemKeyFingerprint ? el("p", { class: "muted" }, "Key fingerprints — ML-KEM: " + q.kemKeyFingerprint + " · ML-DSA: " + q.dsaKeyFingerprint) : null);
+    } catch (e) { showError(e); }
+
     if (!state.me.isPrivileged) return;
     // audit export
     const apw = input("cr-apw", { type: "password", autocomplete: "new-password" });

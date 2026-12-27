@@ -13,4 +13,8 @@
     <!-- The desktop app is a thin client: it talks to the Studio API and holds no data or keys itself. -->
     <ProjectReference Include="..\BlackchamberX.Client\BlackchamberX.Client.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- one copyright text for every surface: the desktop app compiles the same file the API serves -->
+    <Compile Include="..\BlackchamberX.Domain\Common\CopyrightNotice.cs" Link="CopyrightNotice.cs" />
+  </ItemGroup>
 </Project>

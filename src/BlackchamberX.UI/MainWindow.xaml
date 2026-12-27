@@ -59,6 +59,9 @@
                     <Button x:Name="BtnSignOut" Style="{StaticResource NavButton}" Click="BtnSignOut_Click" Margin="0,0,8,0" ToolTip="Sign out and return to the sign-in screen">
                         <TextBlock Text="⎋ Sign out" />
                     </Button>
+                    <Button x:Name="BtnCopyright" Style="{StaticResource NavButton}" Click="BtnCopyright_Click" Margin="0,0,8,0" Cursor="Hand">
+                        <TextBlock Text="© Terms" />
+                    </Button>
                     <Button x:Name="BtnExit" Background="{StaticResource AccentRed}" Click="BtnExit_Click">
                         <TextBlock Text="✕ Exit" />
                     </Button>

@@ -19,6 +19,12 @@ public partial class App : System.Windows.Application
         TaskScheduler.UnobservedTaskException += (_, args) => args.SetObserved();
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             MessageBox.Show(Describe(args.ExceptionObject as Exception), "Blackchamber-X", MessageBoxButton.OK, MessageBoxImage.Error);
+        // copyright and terms first: Accept continues, Exit closes the app
+        if (!CopyrightWindow.IsAccepted() && new CopyrightWindow().ShowDialog() != true)
+        {
+            Shutdown();
+            return;
+        }
         ShowSignIn();
     }
 

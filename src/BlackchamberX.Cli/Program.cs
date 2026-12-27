@@ -20,10 +20,13 @@ internal static class Cli
           clms status [--url http://127.0.0.1:5000]      check studio connection and version
           clms keygen                                   new base64 key for CLMS_CONFIG_KEY
           clms protect <value>                          encrypt a config value → enc:... (uses CLMS_CONFIG_KEY)
-          clms reveal <enc:value>                       decrypt a config value (uses CLMS_CONFIG_KEY)
-          clms integrity keygen <dir>                   create ECDSA P-384 signing keys (keep the private key offline)
-          clms integrity sign <publishDir> <private.pem>
-          clms integrity verify <publishDir> <public.pem>
+          clms protect --pqc <value>                    post-quantum value → pqc:... (ML-KEM-1024 + AES-256-GCM; also CLMS_PQC_SEED)
+          clms reveal <enc:value|pqc:value>             decrypt a config value
+          clms key pqc-seed                             new ML-KEM-1024 seed for CLMS_PQC_SEED
+          clms integrity keygen <dir>                   create ECDSA P-384 + ML-DSA-87 signing keys (keep private keys offline)
+          clms integrity sign <publishDir> <private.pem>   also signs with ML-DSA-87 when integrity-mldsa-private.b64 sits next to the PEM
+          clms integrity verify <publishDir> <public.pem> [mldsa-public.b64]
+          clms copyright                                show the copyright and terms
           clms train <data.txt|jsonl> <out-name> [--steps N] [--layers N] [--dim N] [--heads N] [--ctx N] [--vocab N] [--data-dir DIR]
                                                         train a NEW model from scratch, offline, on this data only
           clms run <model.clmsgpt.enc> "<question>" [--max N] [--temp T] [--data-dir DIR]
@@ -51,8 +54,11 @@ internal static class Cli
             {
                 "status" => await StatusAsync(args),
                 "keygen" => Print(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                "protect" when args.Length >= 3 && args[1] == "--pqc" => Print(ConfigProtector.EncryptPqc(args[2], RequireKey(), RequirePqcSeed())),
                 "protect" when args.Length >= 2 => Print(ConfigProtector.Encrypt(args[1], RequireKey())),
+                "reveal" when args.Length >= 2 && args[1].StartsWith(ConfigProtector.PqcPrefix, StringComparison.Ordinal) => Print(ConfigProtector.DecryptPqc(args[1], RequireKey(), RequirePqcSeed())),
                 "reveal" when args.Length >= 2 => Print(ConfigProtector.Decrypt(args[1], RequireKey())),
+                "copyright" => Print(BlackchamberX.Domain.Common.CopyrightNotice.AsText()),
                 "integrity" => Integrity(args),
                 "train" when args.Length >= 3 => await TrainAsync(args),
                 "run" when args.Length >= 3 => await RunModelAsync(args),
@@ -62,6 +68,7 @@ internal static class Cli
                 "compress" when args.Length >= 3 => Compress(args),
                 "file" when args.Length >= 3 => await FileAsync(args),
                 "key" when args.ElementAtOrDefault(1) == "passphrase" => KeyPassphrase(args),
+                "key" when args.ElementAtOrDefault(1) == "pqc-seed" => Print(ConfigProtector.NewPqcSeed()),
                 _ => Print(Usage, 1)
             };
         }
@@ -82,6 +89,12 @@ internal static class Cli
 
     /// <summary>Reads the config key from the environment.</summary>
     /// <remarks>How it works: Uses ConfigProtector and fails when CLMS_CONFIG_KEY is missing. Purpose: Needed by protect and reveal.</remarks>
+    /// <summary>Reads the ML-KEM seed for pqc: config values.</summary>
+    /// <remarks>How it works: CLMS_PQC_SEED from the environment, or an error. Purpose: `clms protect --pqc` and `clms reveal pqc:…`.</remarks>
+    private static string RequirePqcSeed()
+        => Environment.GetEnvironmentVariable(ConfigProtector.PqcSeedVariable)
+           ?? throw new InvalidOperationException($"{ConfigProtector.PqcSeedVariable} is not set (create one with: clms key pqc-seed)");
+
     private static byte[] RequireKey()
         => ConfigProtector.KeyFromEnvironment() ?? throw new InvalidOperationException($"set {ConfigProtector.KeyVariable} first (clms keygen)");
 
@@ -257,12 +270,21 @@ internal static class Cli
                 var (priv, pub) = IntegrityGuard.CreateKeyPair();
                 File.WriteAllText(Path.Combine(args[2], "integrity-private.pem"), priv);
                 File.WriteAllText(Path.Combine(args[2], "integrity-public.pem"), pub);
-                return Print($"wrote keys to {args[2]} — keep integrity-private.pem offline; set CLMS_INTEGRITY_PUBLIC_KEY to the public PEM");
+                var pqcNote = "";
+                if (System.Security.Cryptography.MLDsa.IsSupported)
+                {
+                    var (seed, pqcPub) = IntegrityGuard.CreatePqcKeyPair();
+                    File.WriteAllText(Path.Combine(args[2], "integrity-mldsa-private.b64"), seed);
+                    File.WriteAllText(Path.Combine(args[2], "integrity-mldsa-public.b64"), pqcPub);
+                    pqcNote = "; ML-DSA-87 keys written too — set CLMS_INTEGRITY_MLDSA_PUBLIC_KEY to integrity-mldsa-public.b64";
+                }
+                return Print($"wrote keys to {args[2]} — keep the private keys offline; set CLMS_INTEGRITY_PUBLIC_KEY to the public PEM{pqcNote}");
             case "sign" when args.Length >= 4:
-                IntegrityGuard.Sign(args[2], File.ReadAllText(args[3]));
+                var mldsaSeedFile = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[3]))!, "integrity-mldsa-private.b64");
+                IntegrityGuard.Sign(args[2], File.ReadAllText(args[3]), File.Exists(mldsaSeedFile) ? File.ReadAllText(mldsaSeedFile) : null);
                 return Print($"signed {IntegrityGuard.ManifestName} in {args[2]}");
             case "verify" when args.Length >= 4:
-                var r = IntegrityGuard.Verify(args[2], File.ReadAllText(args[3]));
+                var r = IntegrityGuard.Verify(args[2], File.ReadAllText(args[3]), args.Length >= 5 ? File.ReadAllText(args[4]) : null);
                 Console.WriteLine(r.Message);
                 foreach (var p in r.Problems) Console.WriteLine("  - " + p);
                 return r.Ok ? 0 : 3;

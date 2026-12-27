@@ -17,6 +17,9 @@ public static class IntegrityGuard
 {
     public const string ManifestName = "integrity.manifest.json";
     public const string SignatureName = "integrity.manifest.sig";
+    /// <summary>Post-quantum (ML-DSA-87) signature of the manifest, written next to the ECDSA one.</summary>
+    public const string PqcSignatureName = "integrity.manifest.mldsa";
+    private static readonly byte[] PqcContext = "bcx-integrity-v1"u8.ToArray();
 
     private sealed class Manifest
     {
@@ -35,8 +38,8 @@ public static class IntegrityGuard
             .OrderBy(f => f, StringComparer.Ordinal);
 
     /// <summary>Writes a signed integrity manifest.</summary>
-    /// <remarks>How it works: SHA-256 of every binary, signed with ECDSA P-384. Purpose: Release signing.</remarks>
-    public static void Sign(string publishDir, string privateKeyPem)
+    /// <remarks>How it works: SHA-384 of every binary, signed with ECDSA P-384 and, when a seed is given, also with ML-DSA-87. Purpose: Release signing that stays valid against quantum attacks.</remarks>
+    public static void Sign(string publishDir, string privateKeyPem, string? mlDsaSeedBase64 = null)
     {
         var manifest = new Manifest { CreatedUtc = DateTime.UtcNow };
         foreach (var f in Binaries(publishDir))
@@ -46,6 +49,19 @@ public static class IntegrityGuard
         ecdsa.ImportFromPem(privateKeyPem);
         File.WriteAllBytes(Path.Combine(publishDir, ManifestName), json);
         File.WriteAllText(Path.Combine(publishDir, SignatureName), Convert.ToBase64String(ecdsa.SignData(json, HashAlgorithmName.SHA384)));
+        if (!string.IsNullOrWhiteSpace(mlDsaSeedBase64))
+        {
+            using var dsa = MLDsa.ImportMLDsaPrivateSeed(MLDsaAlgorithm.MLDsa87, Convert.FromBase64String(mlDsaSeedBase64.Trim()));
+            File.WriteAllText(Path.Combine(publishDir, PqcSignatureName), Convert.ToBase64String(dsa.SignData(json, PqcContext)));
+        }
+    }
+
+    /// <summary>Creates an ML-DSA-87 key pair for release signing.</summary>
+    /// <remarks>How it works: Generates the key and exports the 32-byte private seed and the public key, both base64. Purpose: Quantum-safe DLL locks next to ECDSA.</remarks>
+    public static (string PrivateSeed, string PublicKey) CreatePqcKeyPair()
+    {
+        using var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        return (Convert.ToBase64String(dsa.ExportMLDsaPrivateSeed()), Convert.ToBase64String(dsa.ExportMLDsaPublicKey()));
     }
 
     /// <summary>Creates an ECDSA P-384 key pair.</summary>
@@ -57,8 +73,8 @@ public static class IntegrityGuard
     }
 
     /// <summary>Verifies the binaries against the signed manifest.</summary>
-    /// <remarks>How it works: Checks the signature, then every hash; reports missing or changed files. Purpose: The app refuses to run when tampered.</remarks>
-    public static IntegrityResult Verify(string baseDir, string? publicKeyPem)
+    /// <remarks>How it works: Checks the ECDSA signature, the ML-DSA-87 signature when a post-quantum key is configured, then every hash; reports missing or changed files. Purpose: The app refuses to run when tampered.</remarks>
+    public static IntegrityResult Verify(string baseDir, string? publicKeyPem, string? mlDsaPublicKeyBase64 = null)
     {
         var manifestPath = Path.Combine(baseDir, ManifestName);
         var sigPath = Path.Combine(baseDir, SignatureName);
@@ -75,6 +91,20 @@ public static class IntegrityGuard
             ecdsa.ImportFromPem(publicKeyPem);
             if (!ecdsa.VerifyData(json, Convert.FromBase64String(File.ReadAllText(sigPath).Trim()), HashAlgorithmName.SHA384))
                 problems.Add("manifest signature invalid");
+        }
+
+        // ML-DSA-87: when a post-quantum public key is configured, its signature must be present and valid
+        var pqcSigPath = Path.Combine(baseDir, PqcSignatureName);
+        if (!string.IsNullOrWhiteSpace(mlDsaPublicKeyBase64))
+        {
+            if (!MLDsa.IsSupported) problems.Add("post-quantum public key configured but ML-DSA is not available on this host");
+            else if (!File.Exists(pqcSigPath)) problems.Add("post-quantum manifest signature missing");
+            else
+            {
+                using var dsa = MLDsa.ImportMLDsaPublicKey(MLDsaAlgorithm.MLDsa87, Convert.FromBase64String(mlDsaPublicKeyBase64.Trim()));
+                if (!dsa.VerifyData(json, Convert.FromBase64String(File.ReadAllText(pqcSigPath).Trim()), PqcContext))
+                    problems.Add("post-quantum manifest signature invalid");
+            }
         }
 
         var manifest = JsonSerializer.Deserialize<Manifest>(json) ?? new Manifest();

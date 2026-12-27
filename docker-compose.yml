@@ -9,12 +9,16 @@ services:
       - "5000:5000"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
+      - Kestrel__Endpoints__Http__Url=http://+:5000
       - Studio__DataDirectory=/app/data
       - Studio__Bootstrap__AdminEmail=rakkarajput@gmail.com
       - Studio__Egress__AirGapped=true
       - Studio__UseOllamaEmbeddings=false
+      # post-quantum: ML-KEM-1024 + ML-DSA-87 are mandatory in the container (OpenSSL 3.5 image)
+      - Studio__Pqc__Policy=Require
       # Config encryption key should be injected securely via secret or env:
       # - CLMS_CONFIG_KEY=${CLMS_CONFIG_KEY}
+      # - CLMS_PQC_SEED=${CLMS_PQC_SEED}        # only when appsettings holds pqc: values
     volumes:
       - studio-data:/app/data
     healthcheck:
