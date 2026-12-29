@@ -1,5 +1,5 @@
-# Blackchamber-X
-> **Blackchamber-X** — *offline, scope-locked AI*
+# Secure AI Studio
+> **Secure AI Studio** — *offline, scope-locked AI*
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
 [![Security](https://img.shields.io/badge/Security-Mandatory%20Access%20Control%20%28Bell--LaPadula%29-green.svg)]()
 [![Air-Gapped](https://img.shields.io/badge/Mode-Air--Gapped%20Offline-blue.svg)]()
@@ -35,12 +35,12 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 
 ## Interactive Video Presentations & Visual Demos
 
-Blackchamber-X includes two full interactive video presentation applications featuring **video playback controls, synchronized closed captions, browser voice narration (Web Speech API), scrubber timelines, chapter navigation, and live execution simulators**:
+Secure AI Studio includes two full interactive video presentation applications featuring **video playback controls, synchronized closed captions, browser voice narration (Web Speech API), scrubber timelines, chapter navigation, and live execution simulators**:
 
 ### Video 1: Master Architecture & Multi-Domain Governance Walkthrough
 *Covers the 7-project Clean Architecture, Mandatory Access Control (Bell-LaPadula), the 7-stage guardrail pipeline, live in-scope queries, and adversarial attack containment.*
 
-[![Blackchamber-X Architecture Video](docs/images/video_preview_overview.svg)](docs/videos/blackchamber_x_overview.html)
+[![Secure AI Studio Architecture Video](docs/images/video_preview_overview.svg)](docs/videos/blackchamber_x_overview.html)
 > 🎬 **Watch the Interactive Video:** Open [`docs/videos/blackchamber_x_overview.html`](docs/videos/blackchamber_x_overview.html) in your browser.
 
 ---
@@ -69,7 +69,7 @@ Demonstrating real mathematical convergence on CPU with random weight initializa
 
 ## Multi-Domain Enterprise Governance Matrix
 
-Blackchamber-X provides universal governance across critical industries:
+Secure AI Studio provides universal governance across critical industries:
 
 | Sector | Regulatory Standard | Security Label | Scope & Refusal Rule | Catastrophe Prevented |
 | :--- | :--- | :--- | :--- | :--- |
@@ -99,7 +99,7 @@ Blackchamber-X provides universal governance across critical industries:
 
 ## Startup UI Projects & Running the Studio
 
-Blackchamber-X provides two dedicated UI experiences:
+Secure AI Studio provides two dedicated UI experiences:
 1. **Desktop Native Application (`src/BlackchamberX.UI`)**:
    - Native Windows (WPF, .NET 10) **thin client for the Studio API**. It holds no data or keys: it signs in to a running Studio server and every screen shows live data.
    - **Sign-in window**: server address, email, password. The server and email are remembered in `%AppData%\BlackchamberX\desktop.json`; the password never is, and the session token stays in memory.
@@ -132,7 +132,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 1. Sign In Screen (`/studio/auth/login`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Blackchamber-X   offline, scope-locked AI                                      |
+| 🛡 Secure AI Studio   offline, scope-locked AI                                      |
 |                                                     [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 |                                                                                   |
@@ -149,14 +149,14 @@ The studio features a responsive web console with persistent navigation (`← Ba
 |                   +---------------------------------------+                       |
 |                                                                                   |
 +-----------------------------------------------------------------------------------+
-| Blackchamber-X · offline, scope-locked agents · © 2026 Rakesh Kumar            |
+| Secure AI Studio · offline, scope-locked agents · © 2026 Rakesh Kumar            |
 +-----------------------------------------------------------------------------------+
 ```
 
 ### 2. Main Studio Dashboard
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Blackchamber-X   offline, scope-locked AI                                      |
+| 🛡 Secure AI Studio   offline, scope-locked AI                                      |
 |  rakkarajput@gmail.com (TOP SECRET//ALPHA)          [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | *** SESSION CLEARANCE: TOP SECRET//ALPHA ***                                      |
@@ -181,7 +181,7 @@ The studio features a responsive web console with persistent navigation (`← Ba
 ### 3. Governed Chat Screen (`/studio/chat`)
 ```text
 +-----------------------------------------------------------------------------------+
-| 🛡 Blackchamber-X                                 [← Back] [🏠 Home] [Exit]     |
+| 🛡 Secure AI Studio                                 [← Back] [🏠 Home] [Exit]     |
 +-----------------------------------------------------------------------------------+
 | [Maintenance Bot]  Ceiling: SECRET · Mode: EvidenceOnly · Runtime: native-gpt     |
 +-----------------------------------------------------------------------------------+
@@ -299,7 +299,7 @@ Full reference: [docs/workspace_modules.md](docs/workspace_modules.md).
 
 ## Native C++ Engine: Local Models, Browser Agent, Token Saver (v2.0)
 
-Blackchamber-X runs GGUF models itself, with no Ollama, LM Studio or llama.cpp install. The engine is **bcxcore**,
+Secure AI Studio runs GGUF models itself, with no Ollama, LM Studio or llama.cpp install. The engine is **bcxcore**,
 an in-house C++17 library (`native/bcx_core`) that C# calls through P/Invoke. It has no third-party code and no paid parts.
 
 | Feature | Ollama / LM Studio equivalent | Where |
@@ -575,7 +575,7 @@ curl -X POST http://localhost:5000/v1/messages \
 
 ### 4. Model Context Protocol (MCP) Server
 
-Blackchamber-X exposes an official MCP server at `/mcp` (Streamable HTTP) and via CLI stdio mode (`clms mcp`).
+Secure AI Studio exposes an official MCP server at `/mcp` (Streamable HTTP) and via CLI stdio mode (`clms mcp`).
 
 #### Claude Desktop Configuration (`claude_desktop_config.json`)
 ```json
@@ -636,7 +636,7 @@ For detailed architectural analysis, code walk-throughs, CLI manuals, and multi-
 
 ## Reference Architecture & Attribution
 
-Blackchamber-X re-implements concepts from leading open-source projects in .NET 10. Complete notices and licenses are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Secure AI Studio re-implements concepts from leading open-source projects in .NET 10. Complete notices and licenses are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
