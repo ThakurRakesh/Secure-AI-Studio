@@ -1,5 +1,5 @@
 # Secure AI Studio
-> **Secure AI Studio** — *offline, scope-locked AI*
+> **Secure AI Studio** — *Build, Train, Run, and Govern AI. Securely and Offline, scope-locked AI *
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)](https://dotnet.microsoft.com/)
 [![Security](https://img.shields.io/badge/Security-Mandatory%20Access%20Control%20%28Bell--LaPadula%29-green.svg)]()
 [![Air-Gapped](https://img.shields.io/badge/Mode-Air--Gapped%20Offline-blue.svg)]()
