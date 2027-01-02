@@ -9,6 +9,24 @@ An offline-first, high-assurance LLM studio and governed AI agent platform engin
 
 ---
 
+<!-- repo-overview:start -->
+## Overview
+
+| | |
+|---|---|
+| **Repository** | [Secure-AI-Studio](https://github.com/ThakurRakesh/Secure-AI-Studio) |
+| **What it does** | Offline studio to build, train, run and govern AI models and agents that stay inside their scope. |
+| **Purpose** | Give regulated teams AI that respects security levels and never leaves their machines. |
+| **Stack** | C#, .NET 10, SQLCipher, EF Core, Whisper.net, Argon2 |
+
+**Highlights**
+
+- Scope-locked agents and bots
+- Mandatory access control by classification
+- Encrypted local database
+- API, client and command line
+<!-- repo-overview:end -->
+
 ## Table of Contents
 1. [Interactive Video Presentations & Visual Demos](#interactive-video-presentations--visual-demos)
 2. [Multi-Domain Enterprise Governance Matrix](#multi-domain-enterprise-governance-matrix)
